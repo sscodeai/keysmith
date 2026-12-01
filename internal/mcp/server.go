@@ -71,7 +71,7 @@ func NewServer(st *store.Store, version string) (*Server, error) {
 		URI:         "secret://secrets",
 		MIMEType:    "text/plain",
 	}, func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
-		items, err := st.List()
+		items, err := st.ListSecure()
 		if err != nil {
 			return nil, fmt.Errorf("list secrets: %w", err)
 		}
@@ -106,7 +106,7 @@ func NewServer(st *store.Store, version string) (*Server, error) {
 		Name:        "list",
 		Description: "List all secret keys with MASKED values (plaintext never shown)",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args listArgs) (*mcp.CallToolResult, any, error) {
-		items, err := st.List()
+		items, err := st.ListSecure()
 		if err != nil {
 			return nil, nil, fmt.Errorf("list: %w", err)
 		}
@@ -140,7 +140,7 @@ func NewServer(st *store.Store, version string) (*Server, error) {
 			}
 			return nil, nil, fmt.Errorf("get %q: %w", args.Key, err)
 		}
-		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: mask.MaskKey(args.Key, v)}}}, nil, nil
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: mask.Secure(v)}}}, nil, nil
 	})
 
 	// put: set a secret. Value is read from a temp file path arg, so the
@@ -168,7 +168,7 @@ func NewServer(st *store.Store, version string) (*Server, error) {
 		if err := st.Set(args.Key, val); err != nil {
 			return nil, nil, fmt.Errorf("set %q: %w", args.Key, err)
 		}
-		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("stored %s (masked: %s)", args.Key, mask.MaskKey(args.Key, val))}}}, nil, nil
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprintf("stored %s (masked: %s)", args.Key, mask.Secure(val))}}}, nil, nil
 	})
 
 	// rotate: generate a new strong secret for key, return masked

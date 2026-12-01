@@ -4,7 +4,52 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.5.0 (unreleased)
+## 0.5.1 — 2026-12-01
+
+Security/correctness batch on top of 0.5.0: the release users get from
+`go install ...@latest` now contains the hardening that had only existed on
+`dev`.
+
+### Changed
+- Go 1.26.11 is required; the MCP SDK, `filippo.io/age` and the crypto
+  dependencies were upgraded.
+- `keysmith scan --rotate` rotates each leaked key at most once per scan
+  (previously once per matching line).
+
+### Fixed
+- The MCP boundary always redacts. `get`, `list`, `put`, `rotate` and
+  `secret://secrets` no longer return a stored value verbatim when the key name
+  and value shape match no heuristic (for example a passphrase under
+  `MY_NOTE`). The human CLI keeps the documented heuristic view.
+- `set` and `vault-kv-set` confirmations always redact the stored value.
+- `rotate` validates the key name. A name containing `=`, a newline, a control
+  character or a bidi override is refused instead of forging a line in
+  `list`/resource output.
+- Masking uses the key name: `DB_PASSWORD=correcthorsebatterystaple` is masked
+  by `get`, `list`, the MCP `get` tool and the resource.
+- `put` only accepts a `value_file` inside `<store>/inbox`; paths outside it,
+  symlink escapes and the check-to-open race are refused, and an empty value is
+  rejected.
+- Store writes take an exclusive lock (`<store>/store.lock`), so concurrent
+  `set` calls cannot drop keys.
+- `--target` paths containing `.`/`..` segments, encoded slashes or backslashes
+  are refused, closing an `--allow-path` prefix escape.
+- An HTTP listener on a non-loopback address requires `-http-token`; requests
+  without a matching `Authorization: Bearer` get 401.
+- `keysmith scan` no longer prints the leaked value in its report.
+- Session ids and prefixes are validated as lowercase hex; an ambiguous prefix
+  is refused, and session writes are serialized.
+- Vault addresses must use `https`, or `http` only on loopback.
+- Masking fully masks values of four characters or fewer (`***`).
+- A missing `key.txt` next to an existing `secrets.enc` fails closed instead of
+  silently generating a new identity.
+- Value files are opened non-blocking and size-bounded; store and inbox
+  permissions are tightened to `0700`/`0600`.
+- `randomSecret` uses rejection sampling instead of a biased modulo.
+- Malformed `--allow-host`/`--allow-path`/`--allow-header` bindings are refused
+  at issue time.
+
+## 0.5.0 — 2026-09-14
 
 ### Added
 - Redemption target binding: a token can be restricted to specific hosts, path

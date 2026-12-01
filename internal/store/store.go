@@ -312,7 +312,12 @@ func (s *Store) Set(key, value string) error {
 }
 
 // setLocked performs Set's read-modify-write. The caller must hold the lock.
+// The key is validated here as well as in Set: Rotate also reaches this helper,
+// and a rotated key name is printed by list/get like any other.
 func (s *Store) setLocked(key, value string) error {
+	if !validKey(key) {
+		return fmt.Errorf("invalid key %q", key)
+	}
 	m, err := s.readDecrypted()
 	if err != nil {
 		return err
@@ -337,6 +342,11 @@ func (s *Store) Get(key string) (string, error) {
 
 // List returns all keys (masked values). The values returned are ALREADY
 // masked — safe for agent context.
+//
+// Masking is heuristic: a non-sensitive key with a non-secret-looking value
+// stays readable, which is the documented CLI behaviour (`keysmith get DEBUG`).
+// Anything that promises "no plaintext" — the MCP tools and resource — must use
+// ListSecure instead.
 func (s *Store) List() (map[string]string, error) {
 	m, err := s.readDecrypted()
 	if err != nil {
@@ -345,6 +355,21 @@ func (s *Store) List() (map[string]string, error) {
 	out := make(map[string]string, len(m))
 	for k, v := range m {
 		out[k] = mask.MaskKey(k, v)
+	}
+	return out, nil
+}
+
+// ListSecure returns all keys with values that are ALWAYS redacted, regardless
+// of the key name or the value's shape. The MCP list tool and resource use it:
+// they must never return a stored value verbatim.
+func (s *Store) ListSecure() (map[string]string, error) {
+	m, err := s.readDecrypted()
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(m))
+	for k, v := range m {
+		out[k] = mask.Secure(v)
 	}
 	return out, nil
 }
@@ -389,7 +414,7 @@ func (s *Store) Rotate(key string, length int) (string, error) {
 	if err := s.setLocked(key, val); err != nil {
 		return "", err
 	}
-	return mask.MaskKey(key, val), nil
+	return mask.Secure(val), nil
 }
 
 // CreatedAt returns the file mtime of the data file (approximate store age).

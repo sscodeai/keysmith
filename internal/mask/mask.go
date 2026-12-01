@@ -155,6 +155,27 @@ func Redact(value string) string {
 	return maskPlain(value)
 }
 
+// Secure masks a value for a boundary that promises "no plaintext": every MCP
+// tool result and resource, and the "stored ... (masked: ...)" confirmation
+// printed by set/vault-kv-set.
+//
+// Unlike MaskKey, Secure never returns the input unchanged. MaskKey is
+// heuristic on purpose — it keeps plain configuration under a non-sensitive key
+// readable for the human CLI (`keysmith get DEBUG`) — but a value whose shape
+// matches no heuristic would pass through it verbatim. When Redact cannot show
+// part of the value without disclosing all of it (a URL with only low-entropy
+// segments, for example), Secure returns the fixed placeholder "***".
+func Secure(value string) string {
+	if value == "" {
+		return ""
+	}
+	masked := Redact(value)
+	if masked == value {
+		return "***"
+	}
+	return masked
+}
+
 // MaskURL masks a URL-shaped value per segment: userinfo password always
 // masked, random-looking runs in path/query masked, scheme/user/host/port stay
 // clear.

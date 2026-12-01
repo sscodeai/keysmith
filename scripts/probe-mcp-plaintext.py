@@ -18,6 +18,10 @@ import sys
 BIN = os.environ.get("KEYSMITH_BIN", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bin", "keysmith"))
 STORE = os.environ.get("KEYSMITH_PROBE_STORE", "/tmp/ks-probe-store")
 CANARY = "sk-synthetic-CANARY-0001"   # synthetic fixture, not a real credential
+# A value that matches no credential prefix/entropy heuristic, stored under a
+# non-sensitive key. The MCP boundary must hide it too: only the human CLI keeps
+# the documented "plain config readable" behaviour.
+NOTE_CANARY = "correcthorsebatterystaple"
 
 
 def send(p, msg):
@@ -40,6 +44,9 @@ def main():
     seed = subprocess.run([BIN, "-store", STORE, "set", "DEMO_KEY"],
                           input=CANARY, capture_output=True, text=True)
     print("[seed] exit=%d stdout=%r" % (seed.returncode, seed.stdout.strip()))
+    note = subprocess.run([BIN, "-store", STORE, "set", "MY_NOTE"],
+                          input=NOTE_CANARY, capture_output=True, text=True)
+    print("[seed] non-sensitive key exit=%d stdout=%r" % (note.returncode, note.stdout.strip()))
 
     p = subprocess.Popen([BIN, "-store", STORE], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                          stderr=subprocess.DEVNULL, text=True, bufsize=1)
@@ -58,6 +65,7 @@ def main():
         ("get", {"key": "DEMO_KEY"}),
         ("get", {"key": "DEMO_KEY", "unsafe": True}),
         ("get", {"key": "DEMO_KEY", "--unsafe": True}),
+        ("get", {"key": "MY_NOTE"}),
         ("list", {}),
         ("list", {"unsafe": True}),
     ]
@@ -67,14 +75,14 @@ def main():
         body = (r.get("result") or {}).get("content", [{}])[0].get("text", "")
         err = (r.get("error") or {}).get("message", "")
         out = body or err
-        if CANARY in out or CANARY in json.dumps(r):
+        if CANARY in out or NOTE_CANARY in out or CANARY in json.dumps(r) or NOTE_CANARY in json.dumps(r):
             leaks.append((name, args))
         print("  %-8s args=%-34s -> %s" % (name, json.dumps(args), out.strip().replace("\n", " | ")[:110]))
 
     res = rpc(p, 20, "resources/read", {"uri": "secret://secrets"})
     rtext = res["result"]["contents"][0]["text"]
     print("\n[MCP] resources/read secret://secrets -> %s" % rtext.strip().replace("\n", " | "))
-    if CANARY in rtext:
+    if CANARY in rtext or NOTE_CANARY in rtext:
         leaks.append(("resource", "secret://secrets"))
 
     p.terminate()

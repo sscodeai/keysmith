@@ -108,6 +108,34 @@ func TestRedactAlwaysMasks(t *testing.T) {
 	}
 }
 
+// Secure is the contract at the MCP boundary: a value must never come back
+// verbatim, even when its key name and shape match no heuristic.
+func TestSecureNeverReturnsTheInput(t *testing.T) {
+	values := []string{
+		"hunter2passphrase",              // no digits/prefix/entropy signal
+		"correcthorsebatterystaple",      // passphrase, pure letters
+		"https://example.com/plain/path", // low-entropy URL: Redact leaves it alone
+		"1",
+		"ab",
+		"",
+	}
+	for _, v := range values {
+		if v == "" {
+			if got := Secure(v); got != "" {
+				t.Errorf("Secure(%q) = %q, want empty", v, got)
+			}
+			continue
+		}
+		if got := Secure(v); got == v {
+			t.Errorf("Secure(%q) returned the original value — plaintext leaked", v)
+		}
+	}
+	// A value the heuristics already mask keeps the masked form, not "***".
+	if got := Secure("sk-abcdefghijklmnopqrstuvwxyz123456"); got == "***" || got == "sk-abcdefghijklmnopqrstuvwxyz123456" {
+		t.Errorf("Secure(secret-shaped) = %q, want a partially masked form", got)
+	}
+}
+
 func TestMaskURL(t *testing.T) {
 	cases := []struct {
 		val  string

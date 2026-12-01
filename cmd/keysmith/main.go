@@ -44,7 +44,9 @@ import (
 	"github.com/sscodeai/keysmith/internal/vault"
 )
 
-var version = "0.5.0"
+// version is reported by -version and in the MCP serverInfo. Release builds
+// override it: go build -ldflags "-X main.version=$(git describe --tags)".
+var version = "0.5.1"
 
 func main() {
 	storeDir := flag.String("store", defaultStoreDir(), "directory holding age-encrypted secrets (key.txt + secrets.enc)")
@@ -212,7 +214,7 @@ func runCLI(storeDir, vaultAddr string, args []string) error {
 		if err := st.Set(key, value); err != nil {
 			return err
 		}
-		fmt.Printf("stored %s (masked: %s)\n", key, mask.MaskKey(key, value))
+		fmt.Printf("stored %s (masked: %s)\n", key, mask.Secure(value))
 		return nil
 
 	case "rotate":
@@ -311,7 +313,7 @@ func runCLI(storeDir, vaultAddr string, args []string) error {
 		if err := vc.SetKV(context.Background(), rest[0], value); err != nil {
 			return err
 		}
-		fmt.Printf("stored %s in vault (masked: %s)\n", rest[0], mask.MaskKey(rest[0], value))
+		fmt.Printf("stored %s in vault (masked: %s)\n", rest[0], mask.Secure(value))
 		return nil
 
 	case "vault-kv-list":

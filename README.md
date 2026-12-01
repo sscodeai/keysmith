@@ -266,7 +266,9 @@ itself, transports decide how agents connect.
   alphanumeric runs (≥20 chars mixing letters+digits, Shannon entropy ≥3.5).
   A sensitive key name forces masking even when the value does not match a
   value heuristic — a passphrase without digits is still a secret. Plain
-  configuration under a non-sensitive key (DEBUG, PORT) stays readable.
+  configuration under a non-sensitive key (DEBUG, PORT) stays readable in the
+  human CLI (`keysmith get`/`list`); the MCP tools and the resource always
+  redact, so a value is never returned verbatim over the agent path.
   URL-shaped values are masked per-segment: userinfo password always masked,
   high-entropy path/query runs masked, host/port stay clear. Pure-numeric
   values (timeouts, retries) are never masked.

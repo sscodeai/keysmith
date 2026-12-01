@@ -20,9 +20,10 @@ agents that develop it.
 1. `secrets.enc` must never contain plaintext key material (age-encrypted).
 2. `key.txt` must be `0600`, store dir `0700`.
 3. Every MCP tool result and resource must be masked — no plaintext in
-   tool results, ever. Use `mask.MaskKey`, so a sensitive key name
-   (DB_PASSWORD, GITHUB_TOKEN, ...) masks the value even when the value itself
-   does not match a heuristic.
+   tool results, ever. Use `mask.Secure` (or `store.ListSecure`): it never
+   returns the input unchanged, even when the key name and value shape match no
+   heuristic. `mask.MaskKey` is heuristic on purpose and belongs to the human
+   CLI, where plain config under a non-sensitive key is documented as readable.
 4. `put` must accept a `value_file` path **inside `<store>/inbox`**, read it,
    and delete it after. Paths outside the inbox (including symlinks that
    resolve outside) are refused: the argument is agent-controlled.

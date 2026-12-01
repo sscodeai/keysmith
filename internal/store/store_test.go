@@ -286,6 +286,59 @@ func TestRotateRejectsOversizedLength(t *testing.T) {
 	}
 }
 
+// Rotate used to reach the read-modify-write helper without validating the key,
+// so a newline (or '=' / a control character) in an agent-supplied name landed
+// in list/resource output and could forge a line there.
+func TestRotateRejectsInvalidKey(t *testing.T) {
+	s := newTestStore(t)
+	for _, bad := range []string{
+		"",
+		"has=equals",
+		"newline\nhere",
+		"ansi\x1b[2J",
+		"nbsp\u00a0here",
+		"bidi\u202ehere",
+	} {
+		if _, err := s.Rotate(bad, 32); err == nil {
+			t.Errorf("Rotate(%q) should error", bad)
+		}
+	}
+	if _, err := s.Rotate("VALID.KEY-1", 32); err != nil {
+		t.Errorf("Rotate(valid key) = %v, want nil", err)
+	}
+}
+
+// ListSecure backs the MCP boundary: values must never be returned verbatim,
+// even under a non-sensitive key whose value shape matches no heuristic.
+func TestListSecureHidesPlainConfiguration(t *testing.T) {
+	s := newTestStore(t)
+	const pass = "correcthorsebatterystaple"
+	if err := s.Set("MY_NOTE", pass); err != nil {
+		t.Fatalf("Set: %v", err)
+	}
+	if err := s.Set("DEBUG", "1"); err != nil {
+		t.Fatalf("Set: %v", err)
+	}
+	items, err := s.ListSecure()
+	if err != nil {
+		t.Fatalf("ListSecure: %v", err)
+	}
+	for k, v := range items {
+		if v == pass || v == "1" {
+			t.Errorf("ListSecure leaked %s=%q", k, v)
+		}
+	}
+	// The documented human CLI view stays heuristic: plain config under a
+	// non-sensitive key is readable there.
+	plain, err := s.List()
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if plain["DEBUG"] != "1" {
+		t.Errorf("List(DEBUG) = %q, want the documented plain config view", plain["DEBUG"])
+	}
+}
+
 func TestPersistenceAcrossReopen(t *testing.T) {
 	dir := t.TempDir()
 	s1, err := New(dir)

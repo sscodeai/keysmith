@@ -100,6 +100,19 @@ def main():
     print("put empty refused:", refused_empty)
     assert refused_empty, "empty value was accepted"
 
+    # 4d. A non-sensitive name and a value that matches no credential heuristic
+    # (a passphrase with no digits/prefix) must still never come back verbatim
+    # over MCP. MaskKey is heuristic on purpose for the human CLI; the MCP
+    # boundary always redacts.
+    with open(valfile, "w") as f:
+        f.write("correcthorsebatterystaple")
+    send(proc, {"jsonrpc": "2.0", "id": 33, "method": "tools/call",
+                "params": {"name": "put", "arguments": {"key": "MY_NOTE", "value_file": valfile}}})
+    r = recv(proc)
+    put_note = r["result"]["content"][0]["text"]
+    print("put non-sensitive name:", put_note)
+    assert "correcthorsebatterystaple" not in put_note, "PUT NOTE LEAK!"
+
     # 5. tools/call list (masked)
     send(proc, {"jsonrpc": "2.0", "id": 4, "method": "tools/call",
                 "params": {"name": "list", "arguments": {}}})
@@ -108,6 +121,7 @@ def main():
     print("list:", list_text.strip())
     assert "sk-super-secret-e2e-1234567890" not in list_text, "LEAK!"
     assert "hunter2" not in list_text, "LIST LEAK!"
+    assert "correcthorsebatterystaple" not in list_text, "NON-SENSITIVE KEY LEAK!"
     assert "EMPTY_VALUE" not in list_text, "empty value was stored"
 
     # 6. tools/call get (masked)
@@ -115,6 +129,13 @@ def main():
                 "params": {"name": "get", "arguments": {"key": "API_KEY"}}})
     r = recv(proc)
     print("get:", r["result"]["content"][0]["text"])
+
+    send(proc, {"jsonrpc": "2.0", "id": 51, "method": "tools/call",
+                "params": {"name": "get", "arguments": {"key": "MY_NOTE"}}})
+    r = recv(proc)
+    get_note = r["result"]["content"][0]["text"]
+    print("get non-sensitive name:", get_note)
+    assert "correcthorsebatterystaple" not in get_note, "GET NOTE LEAK!"
 
     # 7. tools/call rotate
     send(proc, {"jsonrpc": "2.0", "id": 6, "method": "tools/call",
@@ -133,6 +154,7 @@ def main():
     print("resources/read:", text.strip())
     assert "sk-super-secret-e2e-1234567890" not in text, "RESOURCE LEAK!"
     assert "hunter2" not in text, "RESOURCE LEAK!"
+    assert "correcthorsebatterystaple" not in text, "RESOURCE NON-SENSITIVE LEAK!"
 
     proc.terminate()
     print("\n✅ E2E PASS — no plaintext leaked in any tool/resource output")
